@@ -67,10 +67,15 @@ def walk_chunks(data):
 
 
 def prove_whole_png(data):
-    """Check the picture is a complete PNG of the expected shape."""
+    """Check the picture is a complete PNG of the expected shape.
+
+    Returns the picture's SHA-256 so the caller can report it without
+    hashing the bytes a second time.
+    """
     if len(data) > MAX_BYTES:
         fail(f"image is {len(data)} bytes, over the 1 MiB cap")
-    if hashlib.sha256(data).hexdigest() != EXPECTED_SHA256:
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != EXPECTED_SHA256:
         fail("image SHA-256 does not match the pinned value")
     if len(data) != EXPECTED_BYTES:
         fail(f"image is {len(data)} bytes, expected {EXPECTED_BYTES}")
@@ -85,18 +90,18 @@ def prove_whole_png(data):
                 fail(f"image is {width}x{height}, expected {SIDE}x{SIDE}")
     if not seen_ihdr:
         fail("no IHDR chunk found")
+    return digest
 
 
 def main():
     out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
     data = SOURCE.read_bytes()
-    prove_whole_png(data)
+    digest = prove_whole_png(data)
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / "entry.png"
     target.write_bytes(data)
     prove_whole_png(target.read_bytes())
-    print(f"wrote {target} ({len(data)} bytes, sha256 "
-          f"{hashlib.sha256(data).hexdigest()[:12]}...)")
+    print(f"wrote {target} ({len(data)} bytes, sha256 {digest})")
     return 0
 
 
